@@ -2,6 +2,29 @@
 
 Releases are on the [Releases page](https://github.com/Marc051297/WCN7850-macOS/releases). Each one lists the exact kext builds it contains.
 
+## 1.0.0 beta 4 (2026-11-30)
+
+A security release for Wi-Fi: WPA3 joins enforce SAE, and a malformed handshake frame can no longer make the driver read past its buffer. Only `AirportWCN7850.kext` changes. Every change of ForbiddenItlwm 0.7.0-beta.1 was checked against this driver; what applies is below, the rest is listed in [`wifi/docs/CLAUDE-w11-sae-enforcement.md`](wifi/docs/CLAUDE-w11-sae-enforcement.md).
+
+| Kext | Version | Build |
+|---|---|---|
+| `AirportWCN7850.kext` | 0.0.2 | `w11-20261130` (new) |
+| `BlueToolFixup.kext` | 2.7.3 | `experimental.9-sleep-guards` (unchanged) |
+| `IntelBTPatcher.kext` | 2.5.0 | `1.1.0-experimental.10` (unchanged) |
+| `BluetoothWCN7850.kext` | 1.1.0 | (unchanged) |
+
+Hardware results (2026-11-30, macOS 26.7.3 build 25G342, the same WPA2/WPA3 router on channel 44 at 160 MHz):
+
+- WPA3 joins work on build w11: at boot, and on a fresh join after Wi-Fi was turned off and on. The SAE exchange was accepted, the four-way handshake completed with the key from SAE, protected management frames passed in both directions, and the new rules refused nothing.
+- Not seen on hardware with w11: a join as plain WPA2 (the test router is joined as WPA3). The test above runs that path through the production code.
+- The kernel's 2 KB network buffers in use stood at about 4,870 on w11, as on w10.
+
+- **WPA3 joins enforce SAE.** During a WPA3 join the driver now refuses three things it accepted before: an open authentication reply (it moved the join on without the SAE password exchange), handshake key frames that arrive before SAE has completed, and a handshake whose key would have come from the WPA2 password field (which a WPA3 join leaves all zero). Together these would have let an access point that does not know the password complete a WPA3 join, going by the code; it was not tried on the air. The same rules hold if `debug.qwz.wpa3` is turned off during a join. WPA2 joins, WPA2/WPA3 networks joined as WPA2, SHA-256 PSK and 802.1X are unchanged. Found by comparing with ForbiddenItlwm 0.7.0-beta.1, which made the same three changes.
+- **Malformed handshake key frames are dropped before they are parsed.** A key frame that declared a body shorter than its own header passed the length check, and the driver then read up to 64 KB past the frame: anyone in radio range could send one during a join, with a kernel panic the likely result. Shown with AddressSanitizer on the build machine. The rule is the one in ForbiddenItlwm's `EAPOLKeyLength.hpp`, which this tree had not taken over with the WPA3 code.
+- The name and type of macOS's last scan request are cleared when the scan ends or is refused, as in ForbiddenItlwm 0.7.0-beta.1. Nothing reads them after the scan today; no behaviour changes.
+- Tests: `wifi/tests/test_sae_enforcement.py` compiles the receive functions as they are and checks the refusals, the unchanged joins, and every length combination; eleven faults planted in the new code were each caught.
+- The buffer leak fix of beta 3 held over a full day: after 22 hours of uptime on build w10 (beta 3) and about 1.14 million commands to the firmware, the kernel's 2 KB network buffers in use stood at 4,839, as after boot.
+
 ## 1.0.0 beta 3 (2026-11-29)
 
 Wi-Fi no longer dies after about three hours of uptime. WPA3-Personal, Wi-Fi 6 and 160 MHz channels work on the test machine, each behind its boot argument. Bluetooth experimental.10. Two kexts change.

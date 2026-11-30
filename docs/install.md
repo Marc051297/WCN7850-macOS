@@ -77,7 +77,7 @@ ifconfig awdl0 | head -3
 ioreg -l -w0 -d 1 | grep QcaContinuity
 ```
 
-- The first line names the Wi-Fi build (`w10-20261129` in 1.0.0 beta 3). It is only there with the AirDrop arguments; `kmutil showloaded | grep WCN7850` shows the loaded kexts in any case.
+- The first line names the Wi-Fi build (`w11-20261130` in 1.0.0 beta 4). It is only there with the AirDrop arguments; `kmutil showloaded | grep WCN7850` shows the loaded kexts in any case.
 - `awdl0` should exist and be up once Wi-Fi has joined a network.
 - With `-qcaadv`, `QcaContinuityBuildAllowed` should be `Yes`.
 

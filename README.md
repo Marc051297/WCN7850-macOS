@@ -17,15 +17,15 @@ This is experimental software for one chip, developed and tested on one machine.
 
 ## Status
 
-Tested on the machine described under [Tested configuration](#tested-configuration), macOS 26.7.3 (25G342), on 2026-11-15; the rows on WPA3, Wi-Fi 6, long uptime, AirDrop speed and the Apple Watch on 2026-11-29 with release 1.0.0 beta 3.
+Tested on the machine described under [Tested configuration](#tested-configuration), macOS 26.7.3 (25G342), on 2026-11-15; the rows on WPA3, Wi-Fi 6, long uptime, AirDrop speed and the Apple Watch on 2026-11-29 and 2026-11-30 with releases 1.0.0 beta 3 and beta 4.
 
 | Feature | Status | Notes |
 |---|---|---|
 | Wi-Fi: scan, join, WPA2-Personal, 802.11ac (80 MHz, 2 streams) | Works | Joins take about 0.25 s |
 | WPA3 transition networks | Works | Joined on the WPA2 side |
 | Signal, noise and rate in macOS | Works | Noise is measured on the home channel |
-| Wi-Fi after sleep and wake, Wi-Fi off and on | Works | The firmware is reloaded on wake. Bluetooth takes longer to come back. Not repeated with the beta 3 Wi-Fi build |
-| Wi-Fi over many hours of uptime | Fixed in beta 3 | Up to beta 2 Wi-Fi died after about three hours with AirDrop on, until a reboot: the driver leaked a network buffer with every command. Confirmed gone over the first 26 minutes of the fixed build, not yet over a full day |
+| Wi-Fi after sleep and wake, Wi-Fi off and on | Works | The firmware is reloaded on wake. Bluetooth takes longer to come back. Sleep and wake not repeated with the beta 3 and beta 4 Wi-Fi builds. With WPA3, the first reconnect after Wi-Fi off and on is refused by the router and the second, a second later, succeeds |
+| Wi-Fi over many hours of uptime | Fixed in beta 3 | Up to beta 2 Wi-Fi died after about three hours with AirDrop on, until a reboot: the driver leaked a network buffer with every command. Confirmed gone: after 22 hours of uptime the buffer count was the same as after boot |
 | Putting the Mac to sleep | Works in a first test | Fixed in Bluetooth experimental.9: a manual sleep with a Bluetooth LE mouse connected reaches sleep. Automatic sleep and a long sleep are not confirmed yet; see [Known limits](#known-limits) |
 | AirDrop, both directions (iPhone and Mac) | Works; slow to an iPhone on some networks | The speed depends on the channel of your router. With the router on channel 36 (2026-11-15): receive about 670 kB/s, send about 255 kB/s. With the router on channel 44 (2026-11-29): a file sent to an iPhone arrives at about 58 kB/s; see [Known limits](#known-limits). Between two Macs on the same network macOS uses the normal Wi-Fi network, at full speed |
 | Personal Hotspot and Instant Hotspot, 2.4 and 5 GHz | Works | Needs all three Bluetooth kexts and `-qcaadv` |
@@ -33,7 +33,7 @@ Tested on the machine described under [Tested configuration](#tested-configurati
 | Handoff | Reported working | By the maintainer on the test machine; not measured |
 | Universal Clipboard, Universal Control, Sidecar | Not tested | |
 | Wi-Fi 6 (802.11ax), 80 and 160 MHz | Works in a first test | Off unless `itlwm_he=1`; 160 MHz channels need `-qwzhe160` as well. On the test machine: 2 streams on a 160 MHz channel, 2161 Mbit/s link rate, steady under load. Throughput against a wired host is not measured |
-| WPA3-Personal (SAE), management frame protection | Works in a first test | Off unless `-itlwmwpa3`; without it WPA2/WPA3 networks are joined as WPA2 and WPA3-only networks cannot be joined. Tested against one WPA2/WPA3 router that offers the older password method; hash-to-element is not tested on hardware |
+| WPA3-Personal (SAE), management frame protection | Works in a first test | Off unless `-itlwmwpa3`; without it WPA2/WPA3 networks are joined as WPA2 and WPA3-only networks cannot be joined. Tested against one WPA2/WPA3 router that offers the older password method; hash-to-element is not tested on hardware. Since beta 4 a WPA3 join refuses anything but the SAE exchange |
 | Continuity Camera | Does not work | Wireless: the iPhone is not offered. USB: the preview stays black |
 | Apple Watch: approving with the Watch | Works | Needs Bluetooth only |
 | Apple Watch: unlocking the screen | Does not work | macOS does not find the Watch on the AirDrop radio, and it then needs a keyed distance measurement by the Wi-Fi card (ranging), which is not implemented |
