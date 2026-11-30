@@ -6,6 +6,14 @@ No new hardware test, driver installation, boot-argument change, commit or
 push. The last confirmed installed Wi-Fi build remains w7. Bluetooth was
 not changed.
 
+**Update, 2026-11-30:** Claude's [w9 review](CLAUDE-review-and-w9-scan-repair.md)
+decodes the saved firmware boot bitmaps and establishes that service 145
+is absent on the recorded firmware. The controller therefore cannot enable
+on that firmware. Later mentions of unknown support below preserve the
+state of the original investigation. See the
+[beta.1 comparison](../../bluetooth/docs/CLAUDE-HANDOFF-forbidden-beta1-20261130.md)
+for the current source-review handoff.
+
 ## What is possible
 
 Qualcomm has a real channel-control interface we can use; Intel's firmware
