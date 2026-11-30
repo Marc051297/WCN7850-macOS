@@ -2395,6 +2395,21 @@ ieee80211_recv_auth(struct ieee80211com *ic, mbuf_t m,
             ni, rxi, seq, status);
         return;
     }
+    /*
+     * macOS (WCN7850), SAE enforcement (as ForbiddenItlwm 0.7.0-beta.1): a station joining with SAE sends only SAE
+     * authentication frames, so any other algorithm is not an answer. An open authentication response with status 0
+     * used to move the join to ASSOC without the SAE exchange, and one with an error status made it try another BSS.
+     */
+    if (ic->ic_opmode == IEEE80211_M_STA && ic->ic_bss != NULL &&
+        ieee80211_node_sae_assoc(ic, ic->ic_bss)) {
+        static unsigned int nonSae;
+
+        ic->ic_stats.is_rx_auth_unsupported++;
+        if (qwz_log_ratelimit(&nonSae, 16, 64))
+            qwz_log("airport: sae: authentication frame with algorithm %u (seq %u, status %u) discarded: this join uses SAE\n",
+                (unsigned)algo, (unsigned)seq, (unsigned)status);
+        return;
+    }
     /* only "open" auth mode is supported */
     if (algo != IEEE80211_AUTH_ALG_OPEN) {
         DPRINTF(("unsupported auth algorithm %d from %s\n",

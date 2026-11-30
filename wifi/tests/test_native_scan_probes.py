@@ -9,9 +9,16 @@ start=s.index('\tif (ic->ic_wcl_scan_requested &&\n\t    AirportWCL::scanUsesPro
 end=s.index('\n#ifdef AIRPORT_WCL',start)
 producer="#ifdef AIRPORT_WCL\n"+s[start:end]
 w=(root/'airport/WCL/WCL.cpp').read_text()
-start=w.index('    ic->ic_wcl_scan_ssid_length =')
+start=w.index('    ic->ic_wcl_scan_ssid_length = scan.type == 2')   # the request's latch, not the clears elsewhere
 end=w.index('    ic->ic_wcl_scan_restricted =',start)
 latch=w[start:end]
+# The request's type and name are cleared with it wherever a scan ends or is refused (as ForbiddenItlwm 0.7.0-beta.1).
+for marker in ('void AirportItlwmSkywalkInterface::stopWCL()', 'void AirportItlwmSkywalkInterface::finishWCLScan(IOReturn status)',
+               'scanLog("Busy", "bgscan declined in RUN"', 'scanLog("Error", "ic_newstate(SCAN) failed"'):
+    at = w.index(marker)
+    block = w[at - 260:at] if marker.startswith('scanLog') else w[at:w.index('\n}\n', at)]   # the clears come just before the log
+    for flag in ('ic_wcl_scan_requested = false;', 'ic_wcl_scan_active = false;', 'ic_wcl_scan_ssid_length = 0;'):
+        assert flag in block, (marker, flag)
 code = r'''
 #include <cassert>
 #include <cstdint>

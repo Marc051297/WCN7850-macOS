@@ -84,6 +84,28 @@ void	ieee80211_recv_eapol_key_req(struct ieee80211com *,
 #endif
 
 /*
+ * macOS (WCN7850): the length checks of a received EAPOL-Key frame. pktlen is what arrived (from the key header on),
+ * bodylen and paylen are the frame's Packet Body Length and Key Data Length fields. Returns NULL when the declared
+ * frame lies inside what arrived, holds the whole fixed header and the key data, and fits a cluster; otherwise why not.
+ *
+ * The declared frame must hold the fixed header before the header is subtracted from it. The old check compared
+ * paylen with totlen - sizeof(*key) in unsigned arithmetic: a body shorter than the header wrapped the bound, any key
+ * data length passed, and the key data parsers (message 1's PMKID search, message 3's decryption) then worked up to
+ * 64 KB past the frame. Same rule as ForbiddenItlwm's EAPOLKeyLength.hpp, which this tree had not taken with SAE.
+ */
+static const char *
+ieee80211_eapol_key_lengths(size_t pktlen, u_int16_t bodylen, u_int16_t paylen)
+{
+    const size_t total = 4 + (size_t)bodylen;
+
+    if (total < sizeof(struct ieee80211_eapol_key) || total > pktlen || total > MCLBYTES)
+        return "bad body length";
+    if ((size_t)paylen > total - sizeof(struct ieee80211_eapol_key))
+        return "bad key data length";
+    return NULL;
+}
+
+/*
  * Process an incoming EAPOL frame.  Notice that we are only interested in
  * EAPOL-Key frames with an IEEE 802.11 or WPA descriptor type.
  */
@@ -141,27 +163,27 @@ ieee80211_eapol_key_input(struct ieee80211com *ic, mbuf_t m,
         goto done;
     }
     
-    /* check packet body length */
+    /* check the packet body and key data lengths (see ieee80211_eapol_key_lengths) */
     bodylen = BE_READ_2(key->len);
     totlen = 4 + bodylen;
-    if (mbuf_pkthdr_len(m) < totlen || totlen > MCLBYTES) {
-        drop = "bad body length";
-        goto done;
-    }
-    
-    /* check key data length */
     paylen = BE_READ_2(key->paylen);
-    if (paylen > totlen - sizeof(*key)) {
-        drop = "bad key data length";
+    drop = ieee80211_eapol_key_lengths(mbuf_pkthdr_len(m), (u_int16_t)bodylen, (u_int16_t)paylen);
+    if (drop != NULL)
         goto done;
-    }
     
     info = BE_READ_2(key->info);
     
     /* discard EAPOL-Key frames with an unknown descriptor version */
     desc = info & EAPOL_KEY_VERSION_MASK;
-    if (ieee80211_node_allow_wpa3(ic, ni) &&
-        ni->ni_sae.sae_state == SAE_STATE_ACCEPTED) {
+    if (ieee80211_node_sae_assoc(ic, ni)) {
+        /*
+         * macOS (WCN7850), SAE enforcement (as ForbiddenItlwm 0.7.0-beta.1): no EAPOL-Key frame is valid before SAE
+         * has been accepted. Such frames used to pass with descriptor versions 1 to 3.
+         */
+        if (ni->ni_sae.sae_state != SAE_STATE_ACCEPTED) {
+            drop = "SAE has not been accepted";
+            goto done;
+        }
         /*
          * WPA3-Personal uses descriptor version 0 ("use the AKM's MIC"),
          * which maps to AES-CMAC just like V3.
@@ -356,8 +378,14 @@ ieee80211_recv_4way_msg1(struct ieee80211com *ic,
             return;
         }
         memcpy(ni->ni_pmk, pmk->pmk_key, IEEE80211_PMK_LEN);
-    } else if (ieee80211_node_allow_wpa3(ic, ni) &&
-        ni->ni_sae.sae_state == SAE_STATE_ACCEPTED) {
+    } else if (ieee80211_node_sae_assoc(ic, ni)) {
+        /*
+         * macOS (WCN7850), SAE enforcement (as ForbiddenItlwm 0.7.0-beta.1): never fall back to ic_psk on an SAE
+         * association. A WPA3 join leaves ic_psk all zero, so the fallback gave a pairwise master key that anyone
+         * can compute; without SAE accepted there is no key, and the message is ignored.
+         */
+        if (ni->ni_sae.sae_state != SAE_STATE_ACCEPTED)
+            return;
         /* SAE completed the commit/confirm exchange and derived the PMK. */
         memcpy(ni->ni_pmk, ni->ni_sae.sae_pmk, IEEE80211_PMK_LEN);
     } else    /* use pre-shared key */

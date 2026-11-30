@@ -346,5 +346,5 @@ int main() {
 ''')
 
 # ---------------------------------------------------------------- the build marker
-assert re.search(r'setProperty\("QwzAWDLRadioBuild", "w(?:[6789]|10)-20261129"\);', radio)
+assert re.search(r'setProperty\("QwzAWDLRadioBuild", "w(?:(?:[6789]|10)-20261129|11-20261130)"\);', radio)
 print('ok: w6 evidence code')

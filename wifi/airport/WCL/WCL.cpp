@@ -111,6 +111,9 @@ void AirportItlwmSkywalkInterface::stopWCL()
         ieee80211com *ic = fHalService->get80211Controller();
         ic->ic_wcl_join_requested = false;
         ic->ic_wcl_scan_requested = false;
+        /* macOS (WCN7850), as ForbiddenItlwm 0.7.0-beta.1: the request's type and name go with it. */
+        ic->ic_wcl_scan_active = false;
+        ic->ic_wcl_scan_ssid_length = 0;
         explicit_bzero(ic->ic_psk, sizeof(ic->ic_psk));
     }
 }
@@ -499,6 +502,8 @@ IOReturn AirportItlwmSkywalkInterface::beginWCLScan(apple80211ScanRequest *reque
             scanPending = false;
             wclScanUsedRadio = false;
             ic->ic_wcl_scan_requested = false;
+            ic->ic_wcl_scan_active = false;
+            ic->ic_wcl_scan_ssid_length = 0;
             scanSource->cancelTimeout();
             scanLog("Busy", "bgscan declined in RUN", logState, logIdle, logPrev);
             leaveUnauthorisedRun();	// JL (join lifecycle): never stay in a RUN that refuses every scan
@@ -510,6 +515,8 @@ IOReturn AirportItlwmSkywalkInterface::beginWCLScan(apple80211ScanRequest *reque
             scanPending = false;
             wclScanUsedRadio = false;
             ic->ic_wcl_scan_requested = false;
+            ic->ic_wcl_scan_active = false;
+            ic->ic_wcl_scan_ssid_length = 0;
             scanSource->cancelTimeout();
             scanLog("Error", "ic_newstate(SCAN) failed", logState, logIdle, logPrev);
             return kIOReturnError;
@@ -558,7 +565,17 @@ void AirportItlwmSkywalkInterface::finishWCLScan(IOReturn status)
     scanCompleted = false;
     scanRestartPending = scanSkipCompletion = false;
     scanSource->cancelTimeout();
-    fHalService->get80211Controller()->ic_wcl_scan_requested = false;
+    {
+        /*
+         * macOS (WCN7850), as ForbiddenItlwm 0.7.0-beta.1: the request's type and name end with it. Every reader here
+         * tests ic_wcl_scan_requested first, so this changes nothing today; it keeps a later reader from seeing the
+         * last request's name after the scan.
+         */
+        ieee80211com *sic = fHalService->get80211Controller();
+        sic->ic_wcl_scan_requested = false;
+        sic->ic_wcl_scan_active = false;
+        sic->ic_wcl_scan_ssid_length = 0;
+    }
     instance->postMessage(this, AirportWCL::ScanDone, &status, sizeof(status), true);
 }
 

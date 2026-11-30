@@ -1787,6 +1787,21 @@ ieee80211_node_allow_wpa3(struct ieee80211com *ic,
     return 1;
 }
 
+/*
+ * macOS (WCN7850), SAE enforcement: whether the association with this node runs SAE. True when WPA3 is selected for
+ * it (ieee80211_get_auth then sends only SAE frames) and also when SAE is the AKM negotiated for it, so that turning
+ * debug.qwz.wpa3 off during a join cannot switch the rules below off half-way. For such an association an open
+ * authentication frame is never an answer to anything we sent, no EAPOL-Key frame is valid before SAE has been
+ * accepted, and the pairwise master key is SAE's, never ic_psk (which a WPA3 join leaves all zero).
+ */
+int
+ieee80211_node_sae_assoc(struct ieee80211com *ic,
+    const struct ieee80211_node *ni)
+{
+    return ieee80211_node_allow_wpa3(ic, ni) ||
+        ni->ni_rsnakms == IEEE80211_AKM_SAE;
+}
+
 int
 ieee80211_get_rate(struct ieee80211com *ic)
 {

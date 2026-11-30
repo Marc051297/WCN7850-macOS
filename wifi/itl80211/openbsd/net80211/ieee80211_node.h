@@ -758,6 +758,8 @@ struct ieee80211_node *ieee80211_node_choose_bss(struct ieee80211com *, int,
 void ieee80211_node_join_bss(struct ieee80211com *, struct ieee80211_node *, int force_reauth = 0);
 int ieee80211_node_allow_wpa3(struct ieee80211com *,
 		const struct ieee80211_node *);
+int ieee80211_node_sae_assoc(struct ieee80211com *,
+		const struct ieee80211_node *);
 void ieee80211_create_ibss(struct ieee80211com* ,
 		struct ieee80211_channel *);
 void ieee80211_notify_dtim(struct ieee80211com *);
